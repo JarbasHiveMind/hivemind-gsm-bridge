@@ -2,7 +2,7 @@
 
 <!-- agent-hint
 covers: reading order
-source: hivemind_gsm_bridge/__init__.py, hivemind_gsm_bridge/__main__.py
+source: hivemind_gsm_bridge/__init__.py, hivemind_gsm_bridge/__main__.py, pyproject.toml
 generated: none
 verify: ! grep -oE -e "^ +-{2}[a-z-]+" -e "^[|] \`-{2}[a-z-]+" docs/index.md | grep -oE -e "-{2}[a-z-]+" | grep -vxE -e "-{2}help" | grep -vxF -f <(grep -oE -e "\"-{2}[a-z-]+" hivemind_gsm_bridge/__main__.py | tr -d "\"") | grep .
 see: setup.md, reference.md, ../readme.md
@@ -10,26 +10,36 @@ see: setup.md, reference.md, ../readme.md
 
 Talk to your HiveMind assistant by SMS.
 
-```text
-phone number  <->  hivemind-gsm-bridge  <->  hivemind-core  <->  OVOS skills
+```mermaid
+flowchart LR
+  P[Phone] -- SMS --> B[hivemind-gsm-bridge]
+  B -- recognizer_loop:utterance --> C[hivemind-core]
+  C <--> A[Agent]
+  C -- speak --> B
+  B -- SMS --> P
 ```
 
 ## Quickstart
 
+On the machine of hivemind-core:
+
 ```bash
-git clone https://github.com/JarbasHiveMind/hivemind-gsm-bridge
-cd hivemind-gsm-bridge
-uv venv
-source .venv/bin/activate
-uv pip install --prerelease=allow .
-hivemind-client --shared set-identity --key <access-key> --password <password> --host ws://127.0.0.1
-hivemind-gsm-bridge \
-  --port /dev/ttyUSB2 \
-  --host ws://127.0.0.1 \
-  --hivemind-port 5678
+hivemind-core add-client --name gsm
+hivemind-core allow-msg recognizer_loop:utterance <node-id>
 ```
 
-[Setup](setup.md) gives each step, with the registration on hivemind-core.
+On the machine of the bridge:
+
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow hivemind-gsm-bridge
+hivemind-client --app gsm-bridge set-identity --key <access-key> --password <password> --host ws://<server-address>
+hivemind-gsm-bridge \
+  --port /dev/ttyUSB2
+```
+
+hivemind-core needs an agent behind it, or an SMS gets no reply. [Setup](setup.md) gives each step.
 
 ## Pages
 

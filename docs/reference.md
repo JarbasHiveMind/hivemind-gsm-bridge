@@ -1,8 +1,8 @@
 # Reference
 
 <!-- agent-hint
-covers: command options, message flow, limits, use from Python
-source: hivemind_gsm_bridge/__init__.py, hivemind_gsm_bridge/__main__.py
+covers: command options, identity values, message flow, limits, use from Python, tests
+source: hivemind_gsm_bridge/__init__.py, hivemind_gsm_bridge/__main__.py, pyproject.toml, tests/test_bridge.py, tests/test_identity.py
 generated: none
 verify: ! grep -oE -e "^ +-{2}[a-z-]+" -e "^[|] \`-{2}[a-z-]+" docs/reference.md | grep -oE -e "-{2}[a-z-]+" | grep -vxE -e "-{2}help" | grep -vxF -f <(grep -oE -e "\"-{2}[a-z-]+" hivemind_gsm_bridge/__main__.py | tr -d "\"") | grep .
 see: setup.md, index.md
@@ -12,30 +12,34 @@ This page lists the options of `hivemind-gsm-bridge` and what the bridge does wi
 
 ## Options
 
-The output of `hivemind-gsm-bridge --help`:
+`hivemind-gsm-bridge --help` prints the same options.
 
-```text
-Usage: hivemind-gsm-bridge [OPTIONS]
+| Option | Default | Meaning |
+| :--- | :--- | :--- |
+| `--port` | required | serial device of the GSM modem |
+| `--baud` | `115200` | serial speed of the modem |
+| `--sim-pin` | none | PIN of the SIM card |
+| `--access-key` | identity file | HiveMind access key |
+| `--password` | identity file | HiveMind password |
+| `--host` | identity file | address of hivemind-core |
+| `--hivemind-port` | `5678` | network port of hivemind-core |
+| `--site-id` | `gsm` | site id of this bridge |
+| `--self-signed` | off | accept a self-signed certificate on a `wss://` server |
+| `--lang` | `en-us` | language of the utterances |
 
-  Bridge a GSM/USB modem's SMS to a HiveMind node.
+The command adds `ws://` to a `--host` that does not start with `ws://` or `wss://`.
 
-Options:
-  --port TEXT              serial device the GSM modem is attached to, e.g.
-                           /dev/ttyUSB0  [required]
-  --baud INTEGER           serial baud rate for the modem (default 115200)
-  --sim-pin TEXT           SIM card PIN, if required
-  --access-key TEXT        HiveMind access key (default: from identity file)
-  --password TEXT          HiveMind password (default: from identity file)
-  --host TEXT              HiveMind host, e.g. ws://127.0.0.1 (default: from
-                           identity file)
-  --hivemind-port INTEGER  HiveMind port (default: 5678)
-  --site-id TEXT           this bridge's HiveMind site id
-  --self-signed            accept self-signed SSL certificates
-  --lang TEXT              utterance language
-  --help                   Show this message and exit.
-```
+## Identity values
 
-`--site-id` defaults to `gsm` and `--lang` to `en-us`. A `--host` without `ws://` or `wss://` gets `ws://`. `--self-signed` accepts a self-signed certificate on a `wss://` server.
+The bridge uses the identity of the application `gsm-bridge`, in `~/.config/hivemind/gsm-bridge/_identity.json`. [Setup](setup.md) tells when it reads the shared file.
+
+| Key in the file | Use |
+| :--- | :--- |
+| `access_key` | used when you give no `--access-key` |
+| `password` | used when you give no `--password` |
+| `default_master` | used when you give no `--host` |
+| `default_port` | not used, `--hivemind-port` always applies |
+| `site_id` | not used, `--site-id` applies |
 
 ## Message flow
 
@@ -46,31 +50,46 @@ For each SMS, the bridge sends one `recognizer_loop:utterance` message:
 | `data.utterances` | the text |
 | `data.lang` | the value of `--lang` |
 | `context.session.session_id` | `gsm-<sender number>` |
-| `context.platform`, `context.source` | the name of the bridge |
-| more context | `from_number`, `user.phone_number` |
+| `context.session.site_id` | the value of `--site-id` |
+| `context.source`, `context.platform` | `HiveMindGSMBridgeV0.1` |
+| `context.destination` | `HiveMind` |
+| `context.from_number`, `context.user.phone_number` | the sender number |
 
-It sends the `utterance` of each `speak` reply, without changes, to the phone number in the context of the reply.
+For each `speak` message with a `from_number` in its context, the bridge sends the `utterance` to that number. It does not change the text. Two `speak` replies give two sends.
 
-The code also has a fixed reply, `I don't know how to answer that`, for the topic `hive.complete_intent_failure`. Nothing sends that topic ([issue 12](https://github.com/JarbasHiveMind/hivemind-gsm-bridge/issues/12)).
+The code also has a fixed reply, `I don't know how to answer that`, for the topic `hive.complete_intent_failure`. hivemind-core does not send that topic ([issue 12](https://github.com/JarbasHiveMind/hivemind-gsm-bridge/issues/12)).
 
 ## Limits
 
+- The bridge has no list of allowed senders.
 - It ignores an SMS with no text or no sender number.
-- It has no list of allowed senders.
-- An SMS that arrives before the connection to hivemind-core is complete is dropped.
+- It does not ask the modem for SMS that arrived before the start.
+- It has no queue. It does not send again an SMS that arrives while the connection to hivemind-core is down.
 
 ## Use from Python
 
-`HiveMindGSMBridge` in `hivemind_gsm_bridge` takes the same settings as the command. `handshake_max_retries` (default 10) is only a parameter of the class. You can pass your own `client`, a `HiveMessageBusClient`.
+`HiveMindGSMBridge`, in the module `hivemind_gsm_bridge`, takes these arguments:
+
+- `serial_port`, `baudrate`, `sim_pin`
+- `key`, `password`, `host`, `port`, `self_signed`
+- `lang`, `site_id`
+- `handshake_max_retries`, default 10
+- `client`, `identity`, `modem`, by keyword only
+
+`client` is a `HiveMessageBusClient` that you make. `identity` is a `NodeIdentity`, and the default is the identity of `gsm-bridge`. `modem` is a `gsmmodem.modem.GsmModem` that you make. Call `start()` to connect and listen, and `stop()` to close. An SMS that reaches `handle_incoming_sms()` before `connect_hivemind()` completes is dropped.
 
 ## Tests
 
+In a checkout of the repository:
+
 ```bash
+uv venv
+source .venv/bin/activate
 uv pip install --prerelease=allow -e ".[test]"
 pytest tests/
 ```
 
-The tests replace the modem and `HiveMessageBusClient` with mocks. They do not exercise a real modem or a running hivemind-core.
+`tests/test_bridge.py` replaces the modem and the client with mocks. `tests/test_identity.py` runs a real hivemind-core on a loopback port, with a mock modem. No test uses a real modem.
 
 ---
 

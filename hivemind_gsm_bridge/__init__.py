@@ -28,6 +28,7 @@ from hivemind_bus_client import (
     HiveMessageType,
     HiveMessageBusClient,
 )
+from hivemind_bus_client.identity import NodeIdentity
 from ovos_bus_client.message import Message
 from ovos_utils.log import LOG
 
@@ -57,6 +58,7 @@ class HiveMindGSMBridge:
                  handshake_max_retries: int = DEFAULT_HANDSHAKE_MAX_RETRIES,
                  *,
                  client: Optional[HiveMessageBusClient] = None,
+                 identity: Optional[NodeIdentity] = None,
                  modem=None):
         """
         Parameters
@@ -75,6 +77,8 @@ class HiveMindGSMBridge:
         client: pre-built HiveMessageBusClient (tests / advanced setups).
             NOTE: HiveMessageBusClient does NOT open a connection in
             __init__ -- call connect_hivemind() to connect.
+        identity: HiveMind identity of this bridge; default: the identity of
+            the application ``gsm-bridge``.
         modem: pre-built ``gsmmodem.modem.GsmModem`` (tests). When not
             given, one is built from serial_port/baudrate/sim_pin.
         """
@@ -97,6 +101,7 @@ class HiveMindGSMBridge:
             port=port,
             useragent=platform,
             self_signed=self_signed,
+            identity=identity or NodeIdentity(app_name="gsm-bridge"),
         )
         self._connected = False
 

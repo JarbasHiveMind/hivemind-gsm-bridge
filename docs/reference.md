@@ -76,7 +76,7 @@ The code also has a fixed reply, `I don't know how to answer that`, for the topi
 - `handshake_max_retries`, default 10
 - `client`, `identity`, `modem`, by keyword only
 
-`client` is a `HiveMessageBusClient` that you make. `identity` is a `NodeIdentity`, and the default is the identity of `gsm-bridge`. `modem` is a `gsmmodem.modem.GsmModem` that you make. Call `start()` to connect and listen, and `stop()` to close. An SMS that reaches `handle_incoming_sms()` before `connect_hivemind()` completes is dropped.
+`client` is a `HiveMessageBusClient` that you make. `identity` is a `NodeIdentity`, and the default is the identity of `gsm-bridge`. `modem` is a `gsmmodem.modem.GsmModem` that you make. The bridge does not set the SMS callback of this modem. Set `modem.smsReceivedCallback = bridge.handle_incoming_sms` before you call `start()`, or the bridge gets no SMS. Call `start()` to connect and listen, and `stop()` to close. An SMS that reaches `handle_incoming_sms()` before `connect_hivemind()` completes is dropped.
 
 ## Tests
 

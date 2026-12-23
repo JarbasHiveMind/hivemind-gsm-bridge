@@ -9,10 +9,17 @@ readme = "readme.md"
 authors = [{ name = "jarbasAI", email = "jarbasai@mailfence.com" }]
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
-dynamic = ["version", "dependencies"]
+dynamic = ["version"]
+dependencies = [
+    "hivemind-bus-client>=1.2.11a2",
+    "ovos-utils",
+    "ovos-bus-client>=2.0.0a3",
+    "python-gsmmodem-new>=0.13",
+    "click>=8.0.0",
+]
 
 [project.optional-dependencies]
-test = ["pytest", "pytest-asyncio"]
+test = ["pytest", "pytest-asyncio", "hivescope>=0.8.6a1"]
 
 [project.urls]
 Homepage = "https://github.com/JarbasHiveMind/hivemind-gsm-bridge"
@@ -26,4 +33,3 @@ include-package-data = true
 
 [tool.setuptools.dynamic]
 version = { attr = "hivemind_gsm_bridge.version.__version__" }
-dependencies = { file = ["requirements.txt"] }
